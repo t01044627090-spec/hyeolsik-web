@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-Z8DB3XK0JL"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-Z8DB3XK0JL');
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1c0a1f">
+<!-- 홈 화면에 추가하면 주소창 없이 전체화면으로 실행(안드로이드 manifest, 아이폰 apple-*) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="혈식왕">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>혈식왕</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1c0a1f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;background:#1c0a1f;outline:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#f3e6c8;font:600 18px/1.4 system-ui,sans-serif;background:#1c0a1f url(title.webp) center/cover;transition:opacity .4s}
+#logo{width:min(78vw,360px);height:auto}
+.hsbox::placeholder{color:rgba(255,255,255,.5)}
+.bar{width:min(70vw,320px);height:18px;border:3px solid #2b1a2e;border-radius:12px;padding:2px;background:#4a1830;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(#ff7a8c,#c4163a);border-radius:8px;transition:width .2s}
+#msg{font-size:15px;text-shadow:0 1px 3px #000,0 0 6px #000;text-align:center;padding:0 24px;max-width:520px}
+#fsHint{font-size:14px;word-break:keep-all;text-shadow:0 1px 3px #000,0 0 6px #000;text-align:center;padding:0 24px;max-width:520px;color:#ffd23f}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="load"><img id="logo" src="logo.webp" alt="혈식왕"><div class="bar"><i id="fill"></i></div><div id="msg">게임을 불러오는 중… 처음 한 번은 조금 걸려요</div><div id="fsHint"></div></div>
+<script>
+// 자동 전체화면. 브라우저는 사용자 동작 없이 전체화면을 허용하지 않으므로 첫 터치/클릭 때 전체화면으로 전환.
+// 모바일은 전체화면이 풀리면(뒤로 가기 등) 다음 터치 때 다시 전체화면. PC는 첫 클릭 한 번만(ESC로 나가면 그대로 둠).
+// 홈 화면에 추가해서 실행한 경우(주소창 없음)와 아이폰(사파리가 전체화면 기능 미지원)은 건드리지 않음.
+(() => {
+  const d = document, el = d.documentElement;
+  const standalone = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const canFS = !!(el.requestFullscreen || el.webkitRequestFullscreen) && (d.fullscreenEnabled !== false) && (d.webkitFullscreenEnabled !== false);
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const iOS = /iPhone|iPod/.test(navigator.userAgent);
+  const isFS = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
+  const hint = d.getElementById('fsHint');
+  if (hint && !standalone) {
+    if (canFS && touch) hint.textContent = '화면을 한 번 터치하면 전체화면이 돼요';
+    else if (iOS && !canFS) hint.textContent = '아이폰은 공유 버튼 → "홈 화면에 추가"로 실행하면 주소창 없이 전체화면으로 즐길 수 있어요';
+  }
+  if (standalone || !canFS) return;
+  let pcTried = false;
+  const go = () => {
+    if (isFS()) return;
+    if (!touch) { if (pcTried) return; pcTried = true; }
+    try {
+      const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen();
+      const lock = () => { try { if (touch && Math.min(screen.width, screen.height) < 600 && screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {}); } catch (e) {} };
+      if (p && p.then) p.then(lock).catch(() => {}); else lock();
+    } catch (e) {}
+  };
+  ['pointerup', 'touchend', 'click'].forEach(t => window.addEventListener(t, go, { capture: true, passive: true }));
+})();
+// 업데이트 직후 옛 파일과 새 파일이 섞여 "Maximum call stack"으로 안 켜지던 문제 방지.
+// Build 파일 4개의 서버 버전(ETag/수정 시각)을 캐시 없이 확인해 주소 뒤에 ?v= 로 붙임 → 새 빌드면 무조건 새 파일만 받음.
+// 그래도 실패하면 게임 파일 캐시만 비우고 한 번 다시 불러옴(저장 데이터는 건드리지 않음).
+(async () => {
+  const canvas = document.getElementById('c'), fill = document.getElementById('fill'), load = document.getElementById('load'), msg = document.getElementById('msg');
+  const files = ['Web.loader.js', 'Web.framework.js.unityweb', 'Web.data.unityweb', 'Web.wasm.unityweb'];
+  let v = '';
+  try {
+    const tags = await Promise.all(files.map(f => fetch('Build/' + f, { method: 'HEAD', cache: 'no-store' })
+      .then(r => (r.headers.get('etag') || '') + (r.headers.get('last-modified') || '') + (r.headers.get('content-length') || ''))));
+    let h = 0; for (const c of tags.join('|')) h = (h * 31 + c.charCodeAt(0)) | 0;
+    v = (h >>> 0).toString(36);
+  } catch (e) { v = String(Date.now()); }
+  const q = '?v=' + v;
+  const fail = e => {
+    const text = (e && e.message || String(e));
+    if (!sessionStorage.getItem('hs_retry')) {
+      sessionStorage.setItem('hs_retry', '1'); msg.textContent = '새 버전으로 다시 불러오는 중…';
+      const clear = window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve();
+      clear.catch(() => {}).then(() => location.reload());
+      return;
+    }
+    sessionStorage.removeItem('hs_retry');
+    msg.textContent = '불러오기에 실패했어요. 탭을 닫았다가 잠시 뒤 다시 열어 주세요. (' + text.slice(0, 120) + ')';
+  };
+  const s = document.createElement('script'); s.src = 'Build/Web.loader.js' + q;
+  s.onerror = () => fail('loader');
+  s.onload = () => {
+    createUnityInstance(canvas, {
+      dataUrl: 'Build/Web.data.unityweb' + q, frameworkUrl: 'Build/Web.framework.js.unityweb' + q, codeUrl: 'Build/Web.wasm.unityweb' + q,
+      streamingAssetsUrl: 'StreamingAssets', companyName: 'chiiraigames', productName: '혈식왕', productVersion: '0.1.0',
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+    }, p => { fill.style.width = Math.round(p * 100) + '%'; })
+    .then(() => { sessionStorage.removeItem('hs_retry'); load.style.opacity = 0; setTimeout(() => load.remove(), 450); })
+    .catch(fail);
+  };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
