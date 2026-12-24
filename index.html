@@ -85,7 +85,8 @@ html,body{margin:0;height:100%;background:#1c0a1f;overflow:hidden;touch-action:n
     const text = (e && e.message || String(e));
     if (!sessionStorage.getItem('hs_retry')) {
       sessionStorage.setItem('hs_retry', '1'); msg.textContent = '새 버전으로 다시 불러오는 중…';
-      const clear = window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve();
+      // 같은 주소를 쓰는 다른 게임의 캐시는 건드리지 않고 혈식왕 파일만 비움
+      const clear = (async () => { if (!window.caches) return; for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (r.url.includes('/hyeolsik-web/')) await c.delete(r); } })();
       clear.catch(() => {}).then(() => location.reload());
       return;
     }
