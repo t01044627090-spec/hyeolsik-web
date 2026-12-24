@@ -1,3 +1,3 @@
-# 혈식왕 웹
+# 혈식왕
 
-혈식왕 웹 빌드 결과물입니다. https://t01044627090-spec.github.io/hyeolsik-web/
+새 주소로 옮겼습니다: https://hyeolsik.github.io/
